@@ -363,3 +363,32 @@ html[data-motion=off] .ambient-home .ambient-digits{translate:none}
  .ambient-home.has-notes .ambient-clock .clock-extra{display:flex;flex-wrap:wrap;gap:2px 10px;margin:0}
  .ambient-home.has-notes .ambient-clock .clock-extra span,.ambient-home.has-notes .ambient-clock .clock-extra b{display:inline;font-size:10px;line-height:1.25;padding:0;border:0}
 }
+
+.standby-canvas{height:100vh;height:100dvh;box-sizing:border-box;padding:clamp(8px,2vw,30px);display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:4px;background:linear-gradient(145deg,#fcf8f0 16%,#f6f5ec 54%,#dce8da);color:#173b2c;font-family:var(--font-ui,system-ui);overflow:auto}
+.standby-canvas button{font:inherit;color:inherit;background:transparent;border:0;box-shadow:none;min-height:44px;cursor:pointer}
+.standby-canvas button:active{background:#67826c24}
+.standby-canvas button:focus-visible{outline:2px solid currentColor}
+.standby-top,.standby-top>div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.standby-top button{min-width:44px}
+.standby-clock{text-align:center;align-self:center;font-family:Georgia,serif}
+.standby-clock [data-clock]{font:normal clamp(42px,min(13vw,23vh),150px)/1 Georgia,serif;font-variant-numeric:tabular-nums}
+.standby-clock .colon:last-of-type{font-size:.65em}
+.standby-tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.85fr) minmax(0,1fr);gap:clamp(10px,4vw,70px);align-items:start;font-size:clamp(13px,1.7vw,21px)}
+.standby-canvas .standby-heading{display:flex;align-items:center;gap:.4em;border-bottom:1px solid #8b9c8366;width:100%;text-align:left;border-radius:0;font-weight:600}
+.standby-cash{align-self:center;text-align:center}
+.standby-cash strong{display:block;font:clamp(20px,3vw,40px) Georgia,serif}
+.standby-note{display:block;width:100%;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.standby-tools loan-summary,.standby-tools .display-loan-list{display:block;margin:0;padding:0;border:0;max-height:none;overflow:visible}
+.standby-tools .display-loan-head,.standby-tools .display-loan-row{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.standby-tools .display-loan-card{display:flex;align-items:center;background:none;border:0}
+.standby-tools .display-loan-row{flex:1;min-width:0}
+.standby-tools .display-loan-row strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.standby-tools .display-loan-card:nth-child(n+3),.standby-tools .sp-display-totals,.standby-tools .display-loan-list+.text-button{display:none}
+.standby-tools .display-repay-button{margin:0;padding:4px}
+.standby-canvas #night-reminder:empty{display:none}
+html[data-theme=dark] .standby-canvas{background:#101914;color:#d6e4d7}
+@media(orientation:portrait){.standby-tools{grid-template-columns:1fr 1fr}.standby-cash{grid-column:1/-1;grid-row:1}}
+.standby-time{font:normal clamp(42px,min(13vw,23vh),150px)/1 Georgia,serif;font-variant-numeric:tabular-nums}
+.standby-time small{font-size:.48em}
+.standby-clock .standby-time .colon{font-size:1em}
+html[data-theme=dark] .standby-clock{translate:var(--clock-shift,0 0)}

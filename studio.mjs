@@ -32,9 +32,10 @@ export function enhanceSelects(root=document){
  });
 }
 function enableSheetDrag(dialog){
- let gesture=null,settle=null;
+ let gesture=null,settle=null,paintFrame=0;
  const reset=()=>{
   if(!gesture)return;
+  cancelAnimationFrame(paintFrame);paintFrame=0;
   const offset=gesture.offset;
   gesture=null;
   dialog.style.removeProperty('translate');
@@ -50,7 +51,9 @@ function enableSheetDrag(dialog){
  dialog.addEventListener('pointermove',event=>{
   if(gesture?.id!==event.pointerId)return;
   gesture.offset=Math.min(100,Math.max(0,event.clientY-gesture.y));
-  if(!reduced())dialog.style.translate='0 '+gesture.offset+'px';
+  if(!paintFrame&&!reduced())paintFrame=requestAnimationFrame(()=>{
+   paintFrame=0;if(gesture)dialog.style.translate='0 '+gesture.offset+'px';
+  });
  });
  dialog.addEventListener('pointerup',event=>{
   if(gesture?.id!==event.pointerId)return;
@@ -63,8 +66,8 @@ export function initStudio(){
  initAdaptiveEffects();
  enableSheetDrag(document.querySelector("#sheet"));
  document.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.closest('#sheet'))lastTrigger=b;},true);
- document.addEventListener('pointerdown',e=>{if(selectOpen&&!selectOpen.wrap.contains(e.target))closeSelect();const b=e.target.closest('button');if(!b||b.disabled)return;
-  if(reduced()||document.documentElement.dataset.effects==='simple')return;const r=b.getBoundingClientRect(),ink=document.createElement('span');ink.className='touch-ring';ink.setAttribute('aria-hidden','true');ink.style.left=(e.clientX-r.left)+'px';ink.style.top=(e.clientY-r.top)+'px';b.append(ink);setTimeout(()=>ink.remove(),550);
+ document.addEventListener('pointerdown',e=>{
+  if(selectOpen&&!selectOpen.wrap.contains(e.target))closeSelect();
  },true);
  let raf=0;document.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||reduced()||raf)return;const b=e.target.closest('.dock-button,.tool-card,.sd-card');if(!b)return;raf=requestAnimationFrame(()=>{const r=b.getBoundingClientRect();b.style.setProperty('--pointer-x',((e.clientX-r.x)/r.width*100)+'%');b.style.setProperty('--pointer-y',((e.clientY-r.y)/r.height*100)+'%');raf=0;});},{passive:true});
  document.addEventListener('focusin',e=>{if(selectOpen&&!selectOpen.wrap.contains(e.target))closeSelect();});

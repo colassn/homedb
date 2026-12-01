@@ -17,7 +17,7 @@ export function initAdaptiveEffects(){
   const lite=mode==='lite'||!motionAllowed()||(mode==='auto'&&(constrained||tablet));
   const gpu=!lite&&!failed&&!!navigator.gpu&&(mode==='auto'||mode==='ultra');
   root.dataset.effects=lite?'simple':'full';
-  if(!gpu||document.hidden||!['display','home'].includes(document.body.dataset.page)){
+  if(!gpu||document.hidden||document.body.dataset.page!=='home'){
    controller?.abort();controller=null;return;
   }
   if(controller)return;

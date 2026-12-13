@@ -14,7 +14,7 @@ root.innerHTML = '<div class="page-head"><h1>'+(syncPage?'備忘同步':'備忘'
   (syncPage?'':'<input id="query" placeholder="搜尋內容" aria-label="搜尋備忘"><div id="filters"></div><div id="results"></div>')
 const report = message => get('[role=status]').textContent = message
 function read() {
-  const raw = localStorage.getItem(key)
+  const raw = window.account.getItem(key)
   return raw ? validateState(JSON.parse(raw)) : emptyState()
 }
 function items() {
@@ -25,7 +25,7 @@ function tabs(selector, labels, selected) {
   get(selector).innerHTML=labels.map(label=>button(label,label,label===selected?'primary':'')).join('')
 }
 function meta() {
-  return JSON.parse(localStorage.getItem('personalos2-memo-ui')||'{}')
+  return JSON.parse(window.account.getItem('personalos2-memo-ui')||'{}')
 }
 function render() {
   tabs('#filters',['待辦','全部','已完成','已刪除'],filter)
@@ -50,7 +50,7 @@ function render() {
 }
 async function save(note, changes) {
   {
-    const write=()=>{
+    const write=async()=>{
       const data=read()
       if(note) {
         const current=data.memos.find(item=>item.id===note.id)
@@ -60,12 +60,12 @@ async function save(note, changes) {
         data.memos.unshift({id:uuid(),created:Date.now(),updated:Date.now(),done:false,deleted:false,...changes})
       }
       validateState(data)
-      localStorage.setItem(key,JSON.stringify(data))
+      await window.account.write(key,JSON.stringify(data))
     }
     if(navigator.locks) await navigator.locks.request('personalos-write',write)
-    else write()
+    else await write()
   }
-  report(scope==='cloud'?'已加入待送佇列':'已儲存至本機')
+  report(scope==='cloud'?'已加入待送佇列':'已同步')
 }
 function content(note) {
   if (!note) return ''
@@ -74,7 +74,7 @@ function content(note) {
 }
 function editor(note, deleting=false) {
   const draft='personalos2-draft:'+(note?'memo-edit-'+scope+'-'+note.id:'memo-compose-'+scope)
-  const saved=JSON.parse(localStorage.getItem(draft)||'null')
+  const saved=JSON.parse(window.account.getItem(draft)||'null')
   const form=document.createElement('form')
   form.className='overlay'
   form.innerHTML='<section class="modal" role="dialog" aria-modal="true"><header><h2>'+
@@ -82,9 +82,9 @@ function editor(note, deleting=false) {
     (deleting?escape(content(note)):'<label>內容<textarea rows="5" maxlength="10000" name="content"></textarea></label>')+
     '<p role="alert"></p></div><footer>'+button('取消','cancel')+'<button class="btn primary">'+(deleting?'確認刪除':'儲存備忘')+'</button></footer></section>'
   document.body.append(form)
-  document.querySelector('.shell').inert=true
+  document.querySelector('#private').inert=true
   function close() {
-    document.querySelector('.shell').inert=false
+    document.querySelector('#private').inert=false
     form.remove()
     history.replaceState(null,'',location.pathname)
   }
@@ -99,7 +99,12 @@ function editor(note, deleting=false) {
   if(!deleting) {
     fields.content.value=typeof saved==='string'?saved:content(saved||note)
     fields.content.focus()
-    form.oninput=()=>localStorage.setItem(draft,JSON.stringify(note?values():fields.content.value))
+    let timer
+    form.oninput=()=>{
+      clearTimeout(timer)
+      timer=setTimeout(()=>window.account.write(draft,JSON.stringify(note?values():fields.content.value)).catch(e=>report(e.message)),600)
+    }
+    form.addEventListener('submit',()=>clearTimeout(timer))
   }
   form.noValidate=true
   form.onsubmit=async e=>{
@@ -110,7 +115,7 @@ function editor(note, deleting=false) {
     try {
       if(!deleting&&!values().title.trim()) throw Error('請輸入內容')
       await save(note,deleting?{deleted:true}:values())
-      if(!deleting) localStorage.setItem(draft,'null')
+      if(!deleting) window.account.write(draft,'null').catch(()=>report('已儲存，草稿未清除'))
       if(!note) {filter='待辦';get('#query').value=''}
       close()
       render()
@@ -137,7 +142,7 @@ root.onclick=async event=>{
         const data=meta()
         const id=scope+':'+note.id
         data[id]={...data[id],pin:!data[id]?.pin}
-        localStorage.setItem('personalos2-memo-ui',JSON.stringify(data))
+        await window.account.write('personalos2-memo-ui',JSON.stringify(data))
       }
     }
     render()

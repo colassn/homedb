@@ -28,8 +28,8 @@ function link(parent,label,dest,cls='section-link'){
   return a
 }
 function localEvents(){
-  const saved=JSON.parse(localStorage.getItem(key)||'[]')
-  const ops=Object.keys(localStorage).filter(k=>k.startsWith('personalos2-loan-event:')).map(k=>JSON.parse(localStorage.getItem(k)))
+  const saved=JSON.parse(window.account.getItem(key)||'[]')
+  const ops=[]
   return mergeLoans(saved,ops)
 }
 function render(){
@@ -101,15 +101,15 @@ function reload(){
   events=localEvents()
   connected=true
   render()
-  updateStatus('本機儲存')
+  updateStatus('雲端帳簿')
 }
 async function commit(event){
-  const write=()=>{
+  const write=async()=>{
     const all=mergeLoans(localEvents(),[event])
-    localStorage.setItem(key,JSON.stringify(all))
+    await window.account.write(key,JSON.stringify(all))
   }
   if(navigator.locks) await navigator.locks.request(key,write)
-  else write()
+  else await write()
   reload()
 }
 window.addEventListener('storage',reload)

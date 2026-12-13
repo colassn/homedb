@@ -2,8 +2,8 @@
 const html=document.documentElement
 const $=selector=>document.querySelector(selector)
 const page=location.pathname.split('/').pop().replace('.html','')
-const pref=(name,fallback=false)=>JSON.parse(localStorage.getItem('ui:'+name)??JSON.stringify(fallback))
-const put=(name,value)=>localStorage.setItem('ui:'+name,JSON.stringify(value))
+const pref=(name,fallback=false)=>JSON.parse(window.account.getItem('ui:'+name)??JSON.stringify(fallback))
+const put=(name,value)=>window.account.write('ui:'+name,JSON.stringify(value))
 const system=matchMedia('(prefers-color-scheme: light)')
 function theme(){
   const mode=pref('theme','深色')
@@ -73,10 +73,10 @@ function toggle(label,initial=false,change=()=>{}){
   b.setAttribute('aria-label',label)
   const paint=()=>b.setAttribute('aria-checked',label==='深色模式'?html.dataset.light!=='true':pref(label,initial))
   paint()
-  b.onclick=()=>{
+  b.onclick=async()=>{
     const on=b.getAttribute("aria-checked")!=="true"
-    put(label,on)
-    change(on)
+    await put(label,on)
+    await change(on)
     theme()
     paint()
   }
@@ -91,14 +91,14 @@ function row(root,label,control){
 const modes=['深色','淺色','跟隨系統']
 function settings(root){
   root.innerHTML='<h1>設定</h1><h2>外觀與操作</h2>'
-  row(root,'深色模式',toggle('深色模式',html.dataset.light!=='true',on=>{
-    put('theme',on?'深色':'淺色');theme();settings(root)
+  row(root,'深色模式',toggle('深色模式',html.dataset.light!=='true',async on=>{
+    await put('theme',on?'深色':'淺色');theme();settings(root)
   }))
   row(root,'減少動態效果',toggle('減少動態效果'))
   row(root,'展示私隱模式',toggle('展示私隱模式'))
-  root.insertAdjacentHTML('beforeend','<a class="row" href="appearance.html">外觀　›</a><h2>資料儲存</h2><p>資料只保存在此瀏覽器。清除網站資料前請先匯出。</p>')
-  root.append(btn('匯出本機資料',()=>{
-    const data=Object.keys(localStorage).filter(k=>k.startsWith('personalos2-')).map(k=>[k,localStorage.getItem(k)])
+  root.insertAdjacentHTML('beforeend','<a class="row" href="appearance.html">外觀　›</a><h2>資料儲存</h2><p>使用 Google 帳戶同步。</p>')
+  root.append(btn('匯出雲端資料',()=>{
+    const data=Object.entries(window.account.export())
     const a=document.createElement('a')
     a.href=URL.createObjectURL(new Blob([JSON.stringify(Object.fromEntries(data))],{type:'application/json'}))
     a.download='PersonalOS-'+today()+'.json'
@@ -107,8 +107,8 @@ function settings(root){
   }))
 
 }
-function setMode(v){
-  put('theme',v);theme();put('深色模式',html.dataset.light!=='true')
+async function setMode(v){
+  await put('theme',v);theme();await put('深色模式',html.dataset.light!=='true')
 }
 const cashKey='personalos2-cash'
 const boxes=['主要保管箱','臨時保管箱']
@@ -116,7 +116,7 @@ const cents=[100000,50000,10000,5000,2000,1000,1000,500,200,100,50,20,10]
 const denom=i=>i>9?['五毫','兩毫','一毫'][i-10]:'$'+cents[i]/100+(i<6?' 紙幣':' 硬幣')
 const total=counts=>counts.reduce((sum,n,i)=>sum+n*cents[i],0)
 const money=n=>'HK$ '+(n/100).toLocaleString('en-HK',{minimumFractionDigits:2,maximumFractionDigits:2})
-const load=()=>JSON.parse(localStorage.getItem(cashKey))||{
+const load=()=>JSON.parse(window.account.getItem(cashKey))||{
   stock:boxes.map(()=>cents.map(()=>0)),log:[]}
 const actions={deposit:'存入',withdraw:'提取',transfer:'轉移',audit:'盤點'}
 const sumAll=data=>data.stock.reduce((s,a)=>s+total(a),0)
@@ -247,7 +247,7 @@ function dashboard(root){
     return
   }
   if(page==='cash'){
-    root.insertAdjacentHTML('beforeend','<small>本機現金結餘</small><div class="stat">'+money(sumAll(data))+'</div><div class="actions"></div>')
+    root.insertAdjacentHTML('beforeend','<small>現金結餘</small><div class="stat">'+money(sumAll(data))+'</div><div class="actions"></div>')
     for(const [id,label] of Object.entries(actions)) $('.actions').insertAdjacentHTML('beforeend','<a href="'+id+'.html" class="btn '+(id==='deposit'?'income':id==='withdraw'?'expense':'')+'">'+label+'</a> ')
     root.insertAdjacentHTML('beforeend','<h2>保管箱</h2>')
     boxes.forEach((name,i)=>root.insertAdjacentHTML('beforeend','<a class="row" href="vault.html?box='+i+'">'+name+'<strong>'+money(total(data.stock[i]))+'　›</strong></a>'))
@@ -255,11 +255,11 @@ function dashboard(root){
   }
   for(const t of data.log.slice(0,page==='cash'?5:undefined)){
     const detail=btn(money(t.amount),()=>{
-      const {body}=pop(actions[t.kind]+' · '+t.date)
+      const {body}=pop((actions[t.kind]||'期初庫存')+' · '+t.date)
       row(body,'保管箱',boxes[t.box]+(t.kind==='transfer'?' → '+boxes[1-t.box]:''))
       t.counts.forEach((n,i)=>{if(n) denominationRow(body,i,'× '+n,money(n*cents[i]))})
     })
-    row(root,t.date+' · '+actions[t.kind],detail)
+    row(root,t.date+' · '+(actions[t.kind]||'期初庫存'),detail)
   }
   if(!data.log.length) row(root,'暫無交易','')
 }
@@ -335,7 +335,7 @@ function cashForm(root){
   apply.onclick=async()=>{
     if(!review){review=true;draw();root.parentNode.scrollTop=0;return}
     apply.disabled=true
-    const commit=()=>{
+    const commit=async()=>{
       if(JSON.stringify(load())!==JSON.stringify(data)) throw Error('庫存已更新，請重新開啟')
       const next=structuredClone(data)
       counts.forEach((n,i)=>{
@@ -343,13 +343,13 @@ function cashForm(root){
         if(page==='transfer') next.stock[1-box][i]+=n
       })
       next.log.unshift({kind:page,box,date,amount:total(counts),counts})
-      localStorage.setItem(cashKey,JSON.stringify(next))
+      await window.account.write(cashKey,JSON.stringify(next))
     }
     try{
       if(navigator.locks) await navigator.locks.request(cashKey,commit)
-      else commit()
+      else await commit()
       location.replace('cash.html')
-    } catch(error){row(root,error.message,'')}
+    } catch(error){row(root,error.message,'');apply.disabled=false}
   }
   reset()
 }
@@ -377,8 +377,8 @@ function display(root){
   async function refresh(remote=[]){
     try {
       const {ledger,mergeLoans}=await import('../loans-core.mjs')
-      const local=JSON.parse(localStorage.getItem('personalos2-loan-ledger')||'[]')
-      const ops=Object.keys(localStorage).filter(k=>k.startsWith('personalos2-loan-event:')).map(k=>JSON.parse(localStorage.getItem(k)))
+      const local=JSON.parse(window.account.getItem('personalos2-loan-ledger')||'[]')
+      const ops=[]
       const account=ledger(mergeLoans(mergeLoans(local,ops),remote))
       const unpaid=new Map()
       for(const loan of account.loans) {
@@ -396,7 +396,7 @@ function display(root){
   }
   panel.insertAdjacentHTML('beforeend','<a class="row" href="loans.html">借還款明細　›</a><a class="row" href="cash.html">現金　'+money(sumAll(load()))+'</a><a class="row" href="memos.html">今日待辦　›</a>')
 }
-document.addEventListener('DOMContentLoaded',()=>{
+;(()=>{
   const root=$('#workspace')
   if(page==='display'||page==='display-private') $('.standby-exit')?.remove()
   if(page==='display-options'&&pref('展示私隱模式')){
@@ -410,7 +410,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     if(page==='settings') settings(root)
     else if(page==='appearance'){
       root.innerHTML='<a href="settings.html">‹ 設定</a><h1>外觀</h1>'
-      list(root,modes,pref('theme','深色'),v=>{setMode(v);location.reload()})
+      list(root,modes,pref('theme','深色'),async v=>{await setMode(v);location.reload()})
     } else if(page==='stopwatch'){
       root.innerHTML='<h1>秒錶</h1><div class="stat"></div>'
       let elapsed=0,start=null
@@ -500,10 +500,10 @@ document.addEventListener('DOMContentLoaded',()=>{
       field.replaceWith(pick)
     }
   }
-})
+})()
 })()
 
-document.addEventListener('DOMContentLoaded',()=>{
+;(()=>{
   const clock=document.querySelector('.hero-time')
   if(!clock)return
   function tick(){
@@ -513,4 +513,4 @@ document.addEventListener('DOMContentLoaded',()=>{
   }
   tick()
   setInterval(tick,5000)
-})
+})()

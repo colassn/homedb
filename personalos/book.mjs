@@ -1,6 +1,6 @@
 import {ledger,mergeLoans} from '../loans-core.mjs'
-import {editor} from './lend.js'
-import {draw} from './report.mjs'
+import {editor} from './lend.js?v=owner2'
+import {draw} from './report.mjs?v=owner2'
 
 const root=document.querySelector('#book')
 const status=document.querySelector('#book-status')

@@ -90,10 +90,11 @@ async function start(){
   gate.hidden=true
   document.querySelector('#private').hidden=false
   document.querySelector('#logout').onclick=async()=>{if(!pending)await signOut(auth)}
+  message('載入中…')
+  await import('./ui.js?v=owner2')
+  if(document.querySelector('#book'))await import('./book.mjs?v=owner2')
+  if(document.querySelector('#notes'))await import('./notes.mjs?v=owner2')
   message('已同步')
-  await import('./ui.js')
-  if(document.querySelector('#book'))await import('./book.mjs')
-  if(document.querySelector('#notes'))await import('./notes.mjs')
   onSnapshot(store,{includeMetadataChanges:true},snapshot=>{
     if(snapshot.metadata.hasPendingWrites||snapshot.metadata.fromCache)return
     const different=snapshot.docs.some(d=>values.get(decodeURIComponent(d.id))!==d.data().value)

@@ -1,3 +1,18 @@
+import {startRouter,refresh,dispose} from './router.mjs?v=spa1'
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./os-sw.js',{scope:'./'}).catch(console.warn)
+let stop, generation=0
+const conflicts=new Set()
+function lock(){
+  generation++
+  stop?.()
+  dispose()
+  values.clear()
+  conflicts.clear()
+  document.title='PersonalOS'
+  document.querySelector('#private').hidden=true
+  gate.hidden=false
+  started=false
+}
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js'
 import {getAuth,GoogleAuthProvider,onAuthStateChanged,signInWithPopup,signOut} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js'
 import {getFirestore,doc,collection,getDocFromServer,getDocsFromServer,runTransaction,onSnapshot} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js'
@@ -61,8 +76,11 @@ async function seed(){
 }
 async function write(key,value){
   if(!navigator.onLine)throw Error('請先重新連線')
+  if(!started||conflicts.has(key))throw Error("資料已更新，請返回總覽再試")
+  const session=generation
   const previous=values.get(key)
   if(previous===value)return
+  writing.add(key)
   pending++
   message('同步中…')
   try{
@@ -72,50 +90,71 @@ async function write(key,value){
       if(current!==previous)throw Error('另一裝置已更新，請重新載入後再修改')
       tx.set(ref(key),{value})
     })
+    if(session!==generation)return
     values.set(key,value)
     message('已同步')
   }catch(error){
     message('未儲存 · 請重新載入')
     throw error
-  }finally{pending--}
+  }finally{writing.delete(key);pending--}
 }
 window.account={getItem:k=>values.get(k)??null,write,export:()=>Object.fromEntries(values)}
-async function start(){
+async function start(session){
   if(!(await getDocFromServer(ref('initialized'))).exists())await seed()
   const data=await getDocsFromServer(store)
+  if(session!==generation)return
   for(const item of data.docs) values.set(decodeURIComponent(item.id),item.data().value)
   if(![cash,notes,loans,'initialized'].every(k=>values.has(k)))throw Error('初始化未完成')
   started=true
   login.disabled=true
   gate.hidden=true
   document.querySelector('#private').hidden=false
-  document.querySelector('#logout').onclick=async()=>{if(!pending)await signOut(auth)}
+  document.querySelector('#logout').onclick=async()=>{
+    if(pending){message('儲存中，請稍後登出');return}
+    lock()
+    notice.textContent='正在登出…'
+    await signOut(auth)
+    location.reload()
+  }
   message('載入中…')
-  await import('./ui.js?v=owner2')
-  if(document.querySelector('#book'))await import('./book.mjs?v=owner2')
-  if(document.querySelector('#notes'))await import('./notes.mjs?v=owner2')
+  startRouter()
   message('已同步')
-  onSnapshot(store,{includeMetadataChanges:true},snapshot=>{
-    if(snapshot.metadata.hasPendingWrites||snapshot.metadata.fromCache)return
-    const different=snapshot.docs.some(d=>values.get(decodeURIComponent(d.id))!==d.data().value)
-    if(pending)return
-    if(!different){message('已同步');return}
-    if(document.querySelector('form, #operation, #lending')){
-      message('資料已更新 · 請重新載入')
-    }else location.reload()
-  },()=>location.reload())
+  stop=onSnapshot(store,{includeMetadataChanges:true},snapshot=>{
+    if(session!==generation||snapshot.metadata.hasPendingWrites)return
+    if(snapshot.metadata.fromCache){message('等待雲端連線…');return}
+    const dirty=document.querySelector('#operation,#lending,body > .overlay')
+    let changed=false
+    for(const d of snapshot.docs){
+      const k=decodeURIComponent(d.id), v=d.data().value
+      if(values.get(k)===v)continue
+      if(writing.has(k))continue
+      if(dirty&&[notes,cash,loans].includes(k))conflicts.add(k)
+      values.set(k,v)
+      changed=true
+    }
+    if(changed&&!dirty)refresh()
+    if(!pending)message(conflicts.size?'資料已更新 · 請返回總覽再操作':'已同步')
+  },()=>{
+    lock()
+    notice.textContent='雲端權限失效，請重新登入'
+    login.disabled=false
+  })
 }
+const writing=new Set()
+window.addEventListener('osroute',()=>{if(conflicts.size){conflicts.clear();message('已同步')}})
 login.disabled=false
 login.onclick=async()=>{
   try{await signInWithPopup(auth,new GoogleAuthProvider())}
   catch(error){notice.textContent='登入未完成 · '+error.code}
 }
 onAuthStateChanged(auth,async user=>{
-  if(started){document.querySelector('#private').hidden=true;location.reload();return}
+  if(started){lock();location.reload();return}
+  const session=++generation
   if(!user){notice.textContent='使用獲授權嘅 Google 帳戶登入';return}
   notice.textContent='正在核對帳戶及同步資料…'
-  try{await start()}catch(error){
-    if(started) {document.querySelector('#private').hidden=true;gate.hidden=false}
+  try{await start(session)}catch(error){
+    if(session!==generation)return
+    lock()
     notice.textContent=error.code==='permission-denied'?'此帳戶未獲授權':'載入失敗 · '+error.message
     login.disabled=false
   }

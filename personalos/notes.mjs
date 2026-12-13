@@ -1,4 +1,6 @@
 import {emptyState, validateState, uuid} from '../core.mjs'
+export function notes(ctx){
+const {go,signal,every}=ctx;
 const root = document.querySelector('#notes')
 const syncPage = location.pathname.endsWith('/sync.html')
 const key = 'personalos2-notes'
@@ -86,7 +88,7 @@ function editor(note, deleting=false) {
   function close() {
     document.querySelector('#private').inert=false
     form.remove()
-    history.replaceState(null,'',location.pathname)
+    history.replaceState(history.state,'',location.pathname)
   }
   form.querySelector('[data-action=cancel]').onclick=close
   form.onkeydown=e=>{if(e.key==='Escape') close()}
@@ -100,6 +102,7 @@ function editor(note, deleting=false) {
     fields.content.value=typeof saved==='string'?saved:content(saved||note)
     fields.content.focus()
     let timer
+    signal.addEventListener("abort",()=>clearTimeout(timer))
     form.oninput=()=>{
       clearTimeout(timer)
       timer=setTimeout(()=>window.account.write(draft,JSON.stringify(note?values():fields.content.value)).catch(e=>report(e.message)),600)
@@ -149,8 +152,10 @@ root.onclick=async event=>{
   } catch(error) {report(error.message)}
 }
 if(!syncPage) get('#query').oninput=render
-window.addEventListener('cloudchange',render)
-window.addEventListener('storage',render)
+window.addEventListener('cloudchange',render,{signal})
+window.addEventListener('storage',render,{signal})
 render()
 if(location.hash==='#new') editor()
 
+
+}

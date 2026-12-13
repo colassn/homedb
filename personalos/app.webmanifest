@@ -1,0 +1,6 @@
+{
+ "id":"./home.html","name":"PersonalOS 家庭中控台","short_name":"PersonalOS",
+ "lang":"zh-Hant-HK","start_url":"./home.html","scope":"./",
+ "display":"standalone","background_color":"#141419","theme_color":"#141419",
+ "icons":[{"src":"../icon-192.png","sizes":"192x192","type":"image/png"},{"src":"../icon-512.png","sizes":"512x512","type":"image/png"}]
+}

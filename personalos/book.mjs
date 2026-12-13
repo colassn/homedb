@@ -1,6 +1,8 @@
 import {ledger,mergeLoans} from '../loans-core.mjs'
-import {editor} from './lend.js?v=owner2'
-import {draw} from './report.mjs?v=owner2'
+import {editor} from './lend.js?v=spa1'
+import {draw} from './report.mjs?v=spa1'
+export function book(scope){
+const {go,signal,every}=scope;
 
 const root=document.querySelector('#book')
 const status=document.querySelector('#book-status')
@@ -86,7 +88,7 @@ function render(){
   if(document.querySelector('#lending')&&!refreshEditor){
     if(page.startsWith('repay')&&!person){
       document.querySelector('#lending').textContent='請先喺總覽揀還款人'
-      document.querySelector('#advance').onclick=()=>location.assign('loans.html')
+      document.querySelector('#advance').onclick=()=>go('loans.html')
       document.querySelector('#advance').textContent='選擇對象'
     }else refreshEditor=editor({events:()=>events,person,repay:page.startsWith('repay'),commit,ready:()=>connected})
   }
@@ -112,6 +114,8 @@ async function commit(event){
   else await write()
   reload()
 }
-window.addEventListener('storage',reload)
-window.addEventListener('pageshow',e=>{if(e.persisted)reload()})
+window.addEventListener('storage',reload,{signal})
+window.addEventListener('pageshow',e=>{if(e.persisted)reload()},{signal})
 reload()
+
+}

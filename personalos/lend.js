@@ -153,7 +153,7 @@ export function editor({events,person,repay,commit,ready}){
       next.disabled=true
       next.textContent='同步中…'
       await commit(pending)
-      location.replace('borrower.html?person='+encodeURIComponent(pending.person))
+      window.navigateOS('borrower.html?person='+encodeURIComponent(pending.person),true)
     }catch(e){
       saving=false
       error.textContent=e.message

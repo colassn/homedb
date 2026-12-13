@@ -1,3 +1,6 @@
+import {weather} from "./weather.mjs?v=spa1"
+export function ui(scope){
+const {go,signal,every}=scope;
 (() => {
 const html=document.documentElement
 const $=selector=>document.querySelector(selector)
@@ -11,9 +14,9 @@ function theme(){
   html.dataset.still=pref('減少動態效果')
 }
 theme()
-system.addEventListener('change',theme)
-window.addEventListener('storage',theme)
-window.addEventListener('pageshow',theme)
+system.addEventListener('change',theme,{signal})
+window.addEventListener('storage',theme,{signal})
+window.addEventListener('pageshow',theme,{signal})
 const today=()=>new Date(Date.now()+28800000).toISOString().slice(0,10)
 function btn(label,fn,cls='btn'){
   const b=document.createElement('button')
@@ -348,7 +351,7 @@ function cashForm(root){
     try{
       if(navigator.locks) await navigator.locks.request(cashKey,commit)
       else await commit()
-      location.replace('cash.html')
+      go('cash.html',true)
     } catch(error){row(root,error.message,'');apply.disabled=false}
   }
   reset()
@@ -363,12 +366,12 @@ function display(root){
     $('.standby-grid p').textContent=format({month:'long',day:'numeric',weekday:'long'})
   }
   tick()
-  setInterval(tick,10000)
+  every(tick,10000)
   const panel=root.querySelector('section')
   if(pref('保持螢幕常亮') && navigator.wakeLock){
-    const keepAwake=()=>navigator.wakeLock.request('screen').catch(()=>{})
+    const keepAwake=()=>navigator.wakeLock.request('screen').then(lock=>signal.aborted?lock.release():signal.addEventListener('abort',()=>lock.release())).catch(()=>{})
     keepAwake()
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden)keepAwake()})
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)keepAwake()},{signal})
   }
   $('.standby-top').append(btn('全螢幕',()=>document.fullscreenElement?document.exitFullscreen():html.requestFullscreen?.()))
   if(privateMode){panel.textContent='私隱模式 · 姓名及金額已隱藏';return}
@@ -392,7 +395,7 @@ function display(root){
   if(location.protocol==='file:') balances.textContent='請用本機網站讀取帳簿'
   else {
     refresh()
-    window.addEventListener('storage',()=>refresh())
+    window.addEventListener('storage',()=>refresh(),{signal})
   }
   panel.insertAdjacentHTML('beforeend','<a class="row" href="loans.html">借還款明細　›</a><a class="row" href="cash.html">現金　'+money(sumAll(load()))+'</a><a class="row" href="memos.html">今日待辦　›</a>')
 }
@@ -410,7 +413,7 @@ function display(root){
     if(page==='settings') settings(root)
     else if(page==='appearance'){
       root.innerHTML='<a href="settings.html">‹ 設定</a><h1>外觀</h1>'
-      list(root,modes,pref('theme','深色'),async v=>{await setMode(v);location.reload()})
+      list(root,modes,pref('theme','深色'),async v=>{await setMode(v);go(location.href,true)})
     } else if(page==='stopwatch'){
       root.innerHTML='<h1>秒錶</h1><div class="stat"></div>'
       let elapsed=0,start=null
@@ -419,7 +422,7 @@ function display(root){
         else{elapsed+=performance.now()-start;start=null;toggleTimer.textContent='繼續'}
       },'btn primary')
       root.append(toggleTimer,btn('重設',()=>{start=null;elapsed=0;toggleTimer.textContent='開始'}))
-      setInterval(()=>$('.stat').textContent=((elapsed+(start===null?0:performance.now()-start))/1000).toFixed(2)+' 秒',40)
+      every(()=>$('.stat').textContent=((elapsed+(start===null?0:performance.now()-start))/1000).toFixed(2)+' 秒',40)
     } else if(page.startsWith('display')||page==='weather') display(root)
     else if(op) root.textContent='現金管理'
     else dashboard(root)
@@ -433,10 +436,10 @@ function display(root){
         for(const a of document.querySelectorAll('.modal a')) a.href=origin+'.html'
       }
     }
-    import('./weather.mjs').catch(()=>{
+    try{weather(scope)}catch{
       const target=$('#hko-detail')||weatherLink
       target.textContent='香港天文台 · 暫未能取得資料'
-    })
+    }
   }
   if(op){
     if(page==='calendar'){
@@ -444,7 +447,7 @@ function display(root){
       const draw=()=>calendar(op,selected,v=>{selected=v;draw()})
       draw()
       apply.textContent='選擇日期'
-      apply.onclick=()=>location.assign('deposit.html?date='+selected)
+      apply.onclick=()=>go('deposit.html?date='+selected)
     } else if(page==='theme-menu'||page==='vault-menu'){
       const options=page==='theme-menu'?modes:boxes
       let selected=page==='theme-menu'?pref('theme','深色'):boxes[0]
@@ -455,8 +458,8 @@ function display(root){
       draw()
       apply.textContent='套用'
       apply.onclick=()=>{
-        if(page==='theme-menu'){setMode(selected);location.assign('appearance.html')}
-        else location.assign('deposit.html?box='+boxes.indexOf(selected))
+        if(page==='theme-menu'){setMode(selected);go('appearance.html')}
+        else go('deposit.html?box='+boxes.indexOf(selected))
       }
     } else cashForm(op)
   }
@@ -512,5 +515,7 @@ function display(root){
     clock.nextElementSibling.textContent=now.toLocaleDateString('zh-HK',{timeZone:'Asia/Hong_Kong',month:'long',day:'numeric',weekday:'long'})
   }
   tick()
-  setInterval(tick,5000)
+  every(tick,5000)
 })()
+
+}

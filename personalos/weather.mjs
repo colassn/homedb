@@ -1,4 +1,6 @@
 import {weatherSymbol} from '../weather-icons.mjs'
+export function weather(scope){
+const {go,signal,every}=scope;
 
 const detail=document.querySelector('#hko-detail')
 const link=document.querySelector('a[href^="weather.html"]')
@@ -93,6 +95,8 @@ async function refresh(force=false){
   }finally{loading=false}
 }
 refresh()
-setInterval(()=>{if(!document.hidden)refresh()},interval)
-window.addEventListener('online',()=>refresh(true))
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})
+every(()=>{if(!document.hidden)refresh()},interval)
+window.addEventListener('online',()=>refresh(true),{signal})
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()},{signal})
+
+}

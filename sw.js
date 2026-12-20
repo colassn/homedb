@@ -1,9 +1,69 @@
-const VERSION='personalos-web-1.9.4-standby-canvas-v1';const FILES=['./','./index.html','./style.css','./app.mjs','./core.mjs','./loans.mjs','./loans-core.mjs','./cloud.bundle.mjs','./icon.svg','./icon-192.png','./icon-512.png','./manifest.webmanifest','./studio.css','./studio.mjs','./noto-tc-400.woff2','./noto-tc-600.woff2','./outfit-500.woff2','./round-600.woff2','./round-800.woff2','./playful.css','./lime.css','./flagship.css','./weather-icons.mjs','./motion-system.mjs','./ambient.mjs','./design-tokens.css','./spatial.css','./borrower-groups.mjs','./layout.mjs'];
-FILES.push(...["./warning-cold.gif", "./warning-firer.gif", "./warning-firey.gif", "./warning-frost.gif", "./warning-landslip.gif", "./warning-ntfl.gif", "./warning-raina.gif", "./warning-rainb.gif", "./warning-rainr.gif", "./warning-sms.gif", "./warning-tc1.gif", "./warning-tc10.gif", "./warning-tc3.gif", "./warning-tc8b.gif", "./warning-tc8c.gif", "./warning-tc8d.gif", "./warning-tc8ne.gif", "./warning-tc9.gif", "./warning-ts.gif", "./warning-tsunami-warn.gif", "./warning-vhot.gif", "./weather-50.png", "./weather-51.png", "./weather-52.png", "./weather-53.png", "./weather-54.png", "./weather-60.png", "./weather-61.png", "./weather-62.png", "./weather-63.png", "./weather-64.png", "./weather-65.png", "./weather-70.png", "./weather-71.png", "./weather-72.png", "./weather-73.png", "./weather-74.png", "./weather-75.png", "./weather-76.png", "./weather-77.png", "./weather-80.png", "./weather-81.png", "./weather-82.png", "./weather-83.png", "./weather-84.png", "./weather-85.png", "./weather-90.png", "./weather-91.png", "./weather-92.png", "./weather-93.png"]);
-self.addEventListener('install',e=>e.waitUntil(caches.open(VERSION).then(c=>c.addAll(FILES))));
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('personalos-web-')&&k!==VERSION).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
-self.addEventListener('fetch',e=>{if(new URL(e.request.url).pathname.startsWith('/api/'))return;if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin)return;e.respondWith(fetch(e.request).then(r=>{if(r.ok&&FILES.some(f=>new URL(f,location.href).pathname===new URL(e.request.url).pathname)){const copy=r.clone();caches.open(VERSION).then(c=>c.put(e.request,copy));}return r;}).catch(()=>caches.match(e.request).then(r=>r||(e.request.mode==='navigate'?caches.match('./index.html'):Response.error()))));});
-self.addEventListener('push',e=>{let d={};try{d=e.data.json();}catch{}const data=d.data||d.notification||{};e.waitUntil(self.registration.showNotification(data.title||'PersonalOS · 新備忘',{body:data.body||'你的私人空間有更新',icon:'./icon.svg',tag:data.tag||d.fcmMessageId||'personalos-update',data:{url:'./#memos'}}));});
-self.addEventListener('notificationclick',e=>{e.notification.close();e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{const c=cs.find(x=>new URL(x.url).origin===location.origin);return c?c.focus().then(()=>c.navigate('./#memos')):self.clients.openWindow('./#memos');}));});
+const prefix='white-web-'+self.registration.scope
+const version=prefix+'v0098bdf3bb77'
+const weatherIcons=[50,51,52,53,54,60,61,62,63,64,65,70,71,72,73,74,75,76,77,80,81,82,83,84,85,90,91,92,93].map(n=>new URL('weather-'+n+'.png',self.registration.scope).href)
+const urls=['./','./index.html','./cash.css','./white.css','./white.js','./network.js','./memo-model.js','./ledger-model.js','./weather.js','./display-device.js','./sync-ui.js','./upgrade.js','./cash.js','./cash-insights.js','./form-drafts.js','./loan-insights.js','./field-pad.js','./friends.js','./currency.js','./icons.js','./app.webmanifest','./icon-192.png','./icon-512.png'].map(f=>new URL(f,self.registration.scope).href)
+self.addEventListener('install',e=>e.waitUntil(caches.open(version).then(c=>c.addAll(urls.map(url=>new Request(url,{cache:'reload'}))))))
+// A second app installed below this scope may share the origin. Its version
+// follows its own path and must survive activation of the parent worker.
+self.addEventListener('activate',e=>e.waitUntil((async()=>{
+ const old=(await caches.keys()).filter(k=>k.startsWith(prefix)&&/^v[a-f0-9]+$/.test(k.slice(prefix.length))&&k!==version)
+ await Promise.all(old.map(k=>caches.delete(k)))
+ await self.clients.claim()
+})()))
+self.addEventListener('fetch',e=>{
+ if(weatherIcons.includes(e.request.url)&&e.request.method==='GET'){
+  e.respondWith((async()=>{
+   const cache=await caches.open(version)
+   const hit=await cache.match(e.request)
+   if(hit)return hit
+   const result=await fetch(e.request)
+   if(result.ok&&result.headers.get('Content-Type')?.startsWith('image/png'))await cache.put(e.request,result.clone())
+   return result
+  })())
+  return
+ }
+ // Keep HTML and scripts from the same installation until the last old tab
+ // closes. Matching by name avoids recreating a retired cache during handover.
+ if(urls.includes(e.request.url)&&e.request.method==='GET'){
+  e.respondWith(caches.match(e.request,{cacheName:version}).then(hit=>hit||fetch(e.request)))
+ }
+})
 
-self.addEventListener('message',e=>{if(e.data?.type==='ACTIVATE_UPDATE')self.skipWaiting();});
+// Only a boolean per app scope is stored. Never cache tokens, accounts or messages.
+async function notificationPermission(scope,value){
+ const db=await new Promise((ok,no)=>{
+  const req=indexedDB.open('personalos-notification-opt-in',1)
+  req.onupgradeneeded=()=>req.result.createObjectStore('preference')
+  req.onsuccess=()=>ok(req.result);req.onerror=()=>no(req.error)
+ })
+ try{
+  return await new Promise((ok,no)=>{
+   const tx=db.transaction('preference',value===undefined?'readonly':'readwrite')
+   const store=tx.objectStore('preference')
+   const req=value===undefined?store.get(scope):store.put(value===true,scope)
+   tx.oncomplete=()=>ok(req.result===true);tx.onabort=()=>no(tx.error)
+  })
+ }finally{db.close()}
+}
+self.addEventListener('message',event=>{
+ if(!event.source?.url?.startsWith(self.registration.scope))return
+ // Only the owner flow may opt in after successful device registration.
+ if(event.data?.action==='mute')event.waitUntil(notificationPermission(self.registration.scope,false))
+})
+self.addEventListener('push',event=>{
+ let message
+ try{message=event.data?.json()}catch{return}
+ if(message?.data?.kind!=='subscription')return
+ event.waitUntil((async()=>{
+  if(!await notificationPermission(self.registration.scope).catch(()=>false))return
+  const title='有訂閱款項待核對'
+  const windows=await clients.matchAll({type:'window'})
+  const active=windows.find(c=>c.url.startsWith(self.registration.scope)&&c.focused&&c.visibilityState==='visible')
+  if(active){active.postMessage({kind:'subscription'});return}
+  await self.registration.showNotification(title,{tag:'pos-subscription',icon:new URL('icon-192.png',self.registration.scope).href})
+ })())
+})
+self.addEventListener('notificationclick',event=>{
+ event.notification.close()
+ event.waitUntil(clients.matchAll({type:'window'}).then(all=>all.find(c=>c.url.startsWith(self.registration.scope))?.focus()||clients.openWindow(self.registration.scope)))
+})
